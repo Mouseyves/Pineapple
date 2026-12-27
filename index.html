@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CopyTrade Tracker — O'Reilly Holdings &amp; Proprietary Trading Firm</title>
+  <link rel="stylesheet" href="./src/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
+</head>
+<body class="bg-[#09090b] text-zinc-100 antialiased selection:bg-zinc-700 selection:text-white">
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Top Command Bar -->
+    <header class="sticky top-0 z-30 border-b border-zinc-800/90 bg-[#09090b]/95 backdrop-blur">
+      <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="h-7 w-7 rounded border border-zinc-700 bg-zinc-900 flex items-center justify-center text-[11px] font-mono tracking-tighter text-zinc-100 shrink-0">
+            OH
+          </div>
+          <div class="min-w-0">
+            <div class="text-sm font-medium tracking-tight truncate">CopyTrade Tracker</div>
+            <div class="text-[11px] text-zinc-500 font-mono truncate hidden sm:block">
+              O'Reilly Holdings &amp; Proprietary Trading Firm · Base BWP (P)
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <label class="sr-only" for="currencySelect">Display Currency</label>
+          <select id="currencySelect" class="h-8 rounded border border-zinc-800 bg-zinc-900 px-2.5 text-xs font-mono text-zinc-200 focus:outline-none focus:border-zinc-500">
+            <option value="BWP">BWP (P)</option>
+            <option value="USD">USD ($)</option>
+            <option value="EUR">EUR (€)</option>
+            <option value="CNY">CNY (¥)</option>
+          </select>
+
+          <button id="fxBtn" type="button" class="h-8 rounded border border-zinc-800 bg-zinc-900/70 hover:bg-zinc-800 px-2.5 text-xs font-mono text-zinc-300 transition">
+            FX
+          </button>
+
+          <button id="openComposerBtn" type="button" class="h-8 rounded bg-zinc-100 hover:bg-white text-zinc-950 px-3 text-xs font-medium transition">
+            + Log / Import
+          </button>
+
+          <button id="openPdfBtn" type="button" class="h-8 rounded border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 px-3 text-xs font-medium text-zinc-100 transition hidden sm:inline-flex items-center">
+            PDF Statement
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace Shell -->
+    <div class="flex-1 max-w-[1440px] w-full mx-auto flex flex-col lg:flex-row">
+      <!-- Left Navigation Rail -->
+      <aside class="lg:w-56 shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800/80 bg-[#0c0c0f] p-2 lg:p-4 flex lg:flex-col gap-1 overflow-x-auto">
+        <button data-view="overview" class="nav-btn active flex items-center gap-2.5 px-3 py-2 rounded text-xs font-medium whitespace-nowrap">
+          <span class="h-1.5 w-1.5 rounded-full bg-zinc-100"></span>
+          Overview Desk
+        </button>
+        <button data-view="telemetry" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded text-xs font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900/70 whitespace-nowrap">
+          <span class="h-1.5 w-1.5 rounded-full bg-zinc-600"></span>
+          Telemetry &amp; Risk
+        </button>
+        <button data-view="ledgers" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded text-xs font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900/70 whitespace-nowrap">
+          <span class="h-1.5 w-1.5 rounded-full bg-zinc-600"></span>
+          Ledgers &amp; Audit
+        </button>
+        <button data-view="projector" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded text-xs font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900/70 whitespace-nowrap">
+          <span class="h-1.5 w-1.5 rounded-full bg-zinc-600"></span>
+          Projector &amp; PDF
+        </button>
+
+        <div class="hidden lg:block mt-auto pt-6 border-t border-zinc-800/80 space-y-2 text-[11px] font-mono text-zinc-500">
+          <div class="flex justify-between"><span>STORAGE</span><span class="text-zinc-300">localStorage</span></div>
+          <div class="flex justify-between"><span>SOURCE</span><span class="text-zinc-300">BWP Ledger</span></div>
+          <div class="flex justify-between"><span>EXPORT CAP</span><span class="text-zinc-300">365 Days</span></div>
+        </div>
+      </aside>
+
+      <!-- Active View Container -->
+      <main class="flex-1 p-4 sm:p-6 space-y-6 min-w-0">
+        <!-- 6-Metric KPI Strip -->
+        <section id="kpiStrip" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3"></section>
+
+        <!-- VIEW 1: OVERVIEW DESK -->
+        <section id="view-overview" class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-mono uppercase tracking-wider text-zinc-400">Equity &amp; Return Telemetry</div>
+            <div id="rangeButtons" class="inline-flex rounded border border-zinc-800 bg-zinc-900 p-0.5 text-xs font-mono">
+              <button data-range="30" class="range-btn px-2.5 py-1 rounded text-zinc-400 hover:text-white">30D</button>
+              <button data-range="90" class="range-btn px-2.5 py-1 rounded text-zinc-400 hover:text-white">90D</button>
+              <button data-range="365" class="range-btn px-2.5 py-1 rounded text-zinc-400 hover:text-white">1Y</button>
+              <button data-range="ALL" class="range-btn active px-2.5 py-1 rounded bg-zinc-800 text-zinc-100">ALL</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+            <div class="xl:col-span-8 rounded-lg border border-zinc-800 bg-[#111114] p-4">
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-xs font-mono uppercase tracking-wider text-zinc-300">Equity Curve (Net BWP Converted)</h2>
+                <span id="equityDeltaBadge" class="text-xs font-mono text-zinc-400"></span>
+              </div>
+              <div class="h-72 relative">
+                <canvas id="equityChart"></canvas>
+                <div id="equityFallback" class="hidden h-full flex items-center justify-center text-xs font-mono text-zinc-500"></div>
+              </div>
+            </div>
+
+            <div class="xl:col-span-4 rounded-lg border border-zinc-800 bg-[#111114] p-4 flex flex-col">
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-xs font-mono uppercase tracking-wider text-zinc-300">Daily Net PnL</h2>
+                <span class="text-[11px] font-mono text-zinc-500">After Copy Fees</span>
+              </div>
+              <div class="h-72 relative">
+                <canvas id="dailyChart"></canvas>
+                <div id="dailyFallback" class="hidden h-full flex items-center justify-center text-xs font-mono text-zinc-500"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-7 rounded-lg border border-zinc-800 bg-[#111114] p-4">
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-xs font-mono uppercase tracking-wider text-zinc-300">Cumulative Profit vs. Fee Drag</h2>
+                <span class="text-[11px] font-mono text-zinc-500">Gross / Fee / Net</span>
+              </div>
+              <div class="h-56 relative">
+                <canvas id="cumChart"></canvas>
+                <div id="cumFallback" class="hidden h-full flex items-center justify-center text-xs font-mono text-zinc-500"></div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 rounded-lg border border-zinc-800 bg-[#111114] p-4">
+              <h2 class="text-xs font-mono uppercase tracking-wider text-zinc-300 mb-3">Recent Trade Logs</h2>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs font-mono">
+                  <thead class="text-zinc-500 border-b border-zinc-800">
+                    <tr>
+                      <th class="py-2 pr-2">Date</th>
+                      <th class="py-2 pr-2">Leader</th>
+                      <th class="py-2 pr-2 text-right">Gross%</th>
+                      <th class="py-2 pr-2 text-right">Fee</th>
+                      <th class="py-2 text-right">Net</th>
+                    </tr>
+                  </thead>
+                  <tbody id="recentTradesBody" class="divide-y divide-zinc-800/60"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: TELEMETRY & RISK -->
+        <section id="view-telemetry" class="hidden space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-7 rounded-lg border border-zinc-800 bg-[#111114] p-4">
+              <h2 class="text-xs font-mono uppercase tracking-wider text-zinc-300 mb-3">Underwater Drawdown (%)</h2>
+              <div class="h-64 relative">
+                <canvas id="ddChart"></canvas>
+                <div id="ddFallback" class="hidden h-full flex items-center justify-center text-xs font-mono text-zinc-500"></div>
+              </div>
+            </div>
+            <div class="lg:col-span-5 rounded-lg border border-zinc-800 bg-[#111114] p-4 space-y-3">
+              <h2 class="text-xs font-mono uppercase tracking-wider text-zinc-300">Risk &amp; Efficiency Diagnostics</h2>
+              <div id="riskDiagnostics" class="space-y-2.5 text-xs font-mono"></div>
+            </div>
+          </div>
+
+          <div class="rounded-lg border border-zinc-800 bg-[#111114] p-4">
+            <h2 class="text-xs font-mono uppercase tracking-wider text-zinc-300 mb-3">Leader &amp; Venue Fee Drag</h2>
+            <div id="leaderCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: LEDGERS & AUDIT -->
+        <section id="view-ledgers" class="hidden space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button id="exportCsvBtn" type="button" class="h-8 rounded border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 px-3 text-xs font-mono text-zinc-200">Export CSV</button>
+              <button id="exportJsonBtn" type="button" class="h-8 rounded border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 px-3 text-xs font-mono text-zinc-200">Backup JSON</button>
+              <label class="h-8 rounded border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 px-3 text-xs font-mono text-zinc-200 inline-flex items-center cursor-pointer">
+                Restore JSON
+                <input id="importJsonInput" type="file" accept="application/json" class="hidden" />
+              </label>
+            </div>
+            <button id="resetSampleBtn" type="button" class="h-8 rounded border border-zinc-800 hover:border-zinc-600 px-3 text-xs font-mono text-zinc-400 hover:text-zinc-200">
+              Reset Demo Data
+            </button>
+          </div>
+
+          <div class="rounded-lg border border-zinc-800 bg-[#111114] p-4">
+            <h2 class="text-xs font-mono uppercase tracking-wider text-zinc-300 mb-3">Trade Ledger (BWP Base)</h2>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs font-mono">
+                <thead class="text-zinc-500 border-b border-zinc-800">
+                  <tr>
+                    <th class="py-2 pr-3">Date</th>
+                    <th class="py-2 pr-3">Leader / Venue</th>
+                    <th class="py-2 pr-3 text-right">Gross %</th>
+                    <th class="py-2 pr-3 text-right">Gross</th>
+                    <th class="py-2 pr-3 text-right">Fee</th>
+                    <th class="py-2 pr-3 text-right">Net PnL</th>
+                    <th class="py-2 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="tradeLedgerBody" class="divide-y divide-zinc-800/60"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="rounded-lg border border-zinc-800 bg-[#111114] p-4">
+              <h2 class="text-xs font-mono uppercase tracking-wider text-zinc-300 mb-3">Capital Imports Ledger</h2>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs font-mono">
+                  <thead class="text-zinc-500 border-b border-zinc-800">
+                    <tr>
+                      <th class="py-2 pr-3">Date</th>
+                      <th class="py-2 pr-3">Label</th>
+                      <th class="py-2 pr-3 text-right">Amount</th>
+                      <th class="py-2 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="importsLedgerBody" class="divide-y divide-zinc-800/60"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="rounded-lg border border-zinc-800 bg-[#111114] p-4">
+              <h2 class="text-xs font-mono uppercase tracking-wider text-zinc-300 mb-3">Audit Trail</h2>
+              <ul id="auditLogList" class="space-y-2 text-xs font-mono text-zinc-400 max-h-64 overflow-y-auto"></ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: PROJECTOR & PDF -->
+        <section id="view-projector" class="hidden space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-5 rounded-lg border border-zinc-800 bg-[#111114] p-4 space-y-3">
+              <h2 class="text-xs font-mono uppercase tracking-wider text-zinc-300">Compounding Projector</h2>
+              <div class="grid grid-cols-2 gap-3 text-xs font-mono">
+                <label class="space-y-1">
+                  <span class="text-zinc-400">Daily Gross %</span>
+                  <input id="projDailyPct" type="number" step="0.05" value="1.10" class="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-2 text-zinc-100" />
+                </label>
+                <label class="space-y-1">
+                  <span class="text-zinc-400">Fee % of Gross</span>
+                  <input id="projFeePct" type="number" step="1" value="15" class="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-2 text-zinc-100" />
+                </label>
+                <label class="space-y-1">
+                  <span class="text-zinc-400">Horizon (Days)</span>
+                  <input id="projDays" type="number" min="7" max="365" value="90" class="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-2 text-zinc-100" />
+                </label>
+                <label class="space-y-1">
+                  <span class="text-zinc-400">Monthly Import (BWP)</span>
+                  <input id="projMonthlyImport" type="number" step="500" value="10000" class="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-2 text-zinc-100" />
+                </label>
+              </div>
+              <div id="projSummary" class="pt-2 border-t border-zinc-800 text-xs font-mono space-y-1 text-zinc-300"></div>
+              <button id="projectorPdfBtn" type="button" class="w-full h-9 rounded bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-medium transition">
+                Generate 365-Day PDF Statement
+              </button>
+            </div>
+
+            <div class="lg:col-span-7 rounded-lg border border-zinc-800 bg-[#111114] p-4">
+              <h2 class="text-xs font-mono uppercase tracking-wider text-zinc-300 mb-3">Projected Equity Trajectory</h2>
+              <div class="h-72 relative">
+                <canvas id="projChart"></canvas>
+                <div id="projFallback" class="hidden h-full flex items-center justify-center text-xs font-mono text-zinc-500"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Slide-over Composer Drawer -->
+  <div id="composerDrawer" class="fixed inset-0 z-40 hidden">
+    <div id="composerBackdrop" class="absolute inset-0 bg-black/70"></div>
+    <aside class="relative ml-auto h-full w-full max-w-md bg-[#111114] border-l border-zinc-800 p-5 overflow-y-auto space-y-5">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+        <h2 class="text-sm font-medium">Log Trade / Capital Import</h2>
+        <button id="closeComposerBtn" type="button" class="text-xs font-mono text-zinc-400 hover:text-white">ESC / Close</button>
+      </div>
+
+      <div class="grid grid-cols-2 rounded border border-zinc-800 bg-zinc-950 p-0.5 text-xs font-mono">
+        <button id="tabTrade" type="button" class="py-1.5 rounded bg-zinc-800 text-zinc-100">Daily Trade</button>
+        <button id="tabImport" type="button" class="py-1.5 rounded text-zinc-400">Capital Import</button>
+      </div>
+
+      <form id="tradeForm" class="space-y-3 text-xs font-mono">
+        <input type="hidden" id="editTradeId" />
+        <label class="block space-y-1">
+          <span class="text-zinc-400">Date</span>
+          <input id="tradeDate" type="date" required class="w-full rounded border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100" />
+        </label>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block space-y-1">
+            <span class="text-zinc-400">Leader / Master</span>
+            <input id="tradeLeader" type="text" value="AlphaGrid-BTC" required class="w-full rounded border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100" />
+          </label>
+          <label class="block space-y-1">
+            <span class="text-zinc-400">Venue</span>
+            <input id="tradeVenue" type="text" value="Binance Copy" required class="w-full rounded border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100" />
+          </label>
+        </div>
+        <label class="block space-y-1">
+          <span class="text-zinc-400">Daily Gross Profit (%)</span>
+          <input id="tradePct" type="number" step="0.01" placeholder="1.25" required class="w-full rounded border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100" />
+        </label>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block space-y-1">
+            <span class="text-zinc-400">Fee Mode</span>
+            <select id="feeMode" class="w-full rounded border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100">
+              <option value="percent">% of Gross Profit</option>
+              <option value="amount">Fixed Amount (Active CCY)</option>
+            </select>
+          </label>
+          <label class="block space-y-1">
+            <span class="text-zinc-400">Fee Value</span>
+            <input id="feeValue" type="number" step="0.01" value="15" required class="w-full rounded border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100" />
+          </label>
+        </div>
+        <div id="tradePreview" class="rounded border border-zinc-800 bg-zinc-950 p-3 space-y-1 text-zinc-400"></div>
+        <button type="submit" class="w-full h-9 rounded bg-zinc-100 hover:bg-white text-zinc-950 font-medium">Save Trade Entry</button>
+      </form>
+
+      <form id="importForm" class="hidden space-y-3 text-xs font-mono">
+        <label class="block space-y-1">
+          <span class="text-zinc-400">Import Date</span>
+          <input id="importDate" type="date" required class="w-full rounded border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100" />
+        </label>
+        <label class="block space-y-1">
+          <span class="text-zinc-400">Tranche / Source Label</span>
+          <input id="importLabel" type="text" placeholder="Initial Seed / Tranche B" required class="w-full rounded border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100" />
+        </label>
+        <label class="block space-y-1">
+          <span class="text-zinc-400">Amount (Active Currency, stored in BWP)</span>
+          <input id="importAmount" type="number" step="0.01" required class="w-full rounded border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100" />
+        </label>
+        <button type="submit" class="w-full h-9 rounded bg-zinc-100 hover:bg-white text-zinc-950 font-medium">Record Capital Import</button>
+      </form>
+    </aside>
+  </div>
+
+  <!-- FX Modal -->
+  <div id="fxModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4">
+    <div class="w-full max-w-sm rounded-lg border border-zinc-800 bg-[#111114] p-5 space-y-4 text-xs font-mono">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-sans font-medium">FX Rates (1 BWP Base)</h3>
+        <button id="closeFxBtn" type="button" class="text-zinc-400 hover:text-white">Close</button>
+      </div>
+      <div class="space-y-2">
+        <label class="flex items-center justify-between gap-3"><span>USD per BWP</span><input id="fxUSD" type="number" step="0.00001" class="w-32 rounded border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-right" /></label>
+        <label class="flex items-center justify-between gap-3"><span>EUR per BWP</span><input id="fxEUR" type="number" step="0.00001" class="w-32 rounded border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-right" /></label>
+        <label class="flex items-center justify-between gap-3"><span>CNY per BWP</span><input id="fxCNY" type="number" step="0.00001" class="w-32 rounded border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-right" /></label>
+      </div>
+      <div class="flex gap-2">
+        <button id="resetFxBtn" type="button" class="flex-1 h-8 rounded border border-zinc-700 text-zinc-300">Reset Defaults</button>
+        <button id="saveFxBtn" type="button" class="flex-1 h-8 rounded bg-zinc-100 text-zinc-950 font-medium">Apply Rates</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PDF Statement Modal (Max 365 Days) -->
+  <div id="pdfModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4">
+    <div class="w-full max-w-md rounded-lg border border-zinc-800 bg-[#111114] p-5 space-y-4 text-xs font-mono">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-sans font-medium">Export PDF Statement (Up to 365 Days)</h3>
+        <button id="closePdfBtn" type="button" class="text-zinc-400 hover:text-white">Close</button>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="space-y-1"><span class="text-zinc-400">From</span><input id="pdfFrom" type="date" class="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-2" /></label>
+        <label class="space-y-1"><span class="text-zinc-400">To</span><input id="pdfTo" type="date" class="w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 py-2" /></label>
+      </div>
+      <p id="pdfHint" class="text-zinc-500">Range is automatically capped to a maximum of 365 calendar days.</p>
+      <div class="flex gap-2">
+        <button id="printFallbackBtn" type="button" class="h-9 px-3 rounded border border-zinc-700 text-zinc-300">Print View</button>
+        <button id="downloadPdfBtn" type="button" class="flex-1 h-9 rounded bg-zinc-100 text-zinc-950 font-medium">Download PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
